@@ -47,3 +47,31 @@ export function limiteSessao(data = new Date()) {
     const n = tipo => Number(partes.find(p => p.type === tipo).value);
     return Math.min(28800, (HORA_FIM - n('hour')) * 3600 - n('minute') * 60 - n('second'));
 }
+
+/**
+ * Decide se uma sessão emitida no instante informado ainda pode
+ * autenticar uma requisição no horário atual.
+ *
+ * O limite é calculado a partir do início da sessão e nunca ultrapassa
+ * as 18h de Brasília nem oito horas de duração.
+ */
+export function sessaoDentroDoHorario(
+    inicioSessao,
+    agora = new Date()
+) {
+    if (
+        !(inicioSessao instanceof Date) ||
+        !(agora instanceof Date) ||
+        !Number.isFinite(inicioSessao.getTime()) ||
+        !Number.isFinite(agora.getTime())
+    ) {
+        return false;
+    }
+
+    const segundosPermitidos = limiteSessao(inicioSessao);
+
+    return verificarHorarioFuncionamento(agora) &&
+        segundosPermitidos > 0 &&
+        agora.getTime() <
+            inicioSessao.getTime() + segundosPermitidos * 1000;
+}
