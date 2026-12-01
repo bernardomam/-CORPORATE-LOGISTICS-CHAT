@@ -1,6 +1,6 @@
 
 import jwt from 'jsonwebtoken';
-import { verificarHorarioFuncionamento, limiteSessao } from '../utils/horarioFuncionamento.js';
+import { sessaoDentroDoHorario } from '../utils/horarioFuncionamento.js';
 import { sessionVersion } from '../utils/sessionVersion.js';
 import { chaveJWT as obterChaveJWT, claimsValidos } from '../utils/authValidation.js';
 import { prisma } from '../config/prisma.js';
@@ -133,7 +133,7 @@ export async function autenticarToken(req, res, next) {
         if (sessoes.length !== 1) return responderErro(res,401,'Sessão encerrada ou expirada.');
         const agora = new Date();
         const inicio = new Date(dadosToken.iat * 1000);
-        if (!verificarHorarioFuncionamento(agora) || !limiteSessao(inicio) || agora.getTime() >= (dadosToken.iat + limiteSessao(inicio))*1000) {
+        if (!sessaoDentroDoHorario(inicio, agora)) {
             return responderErro(res,401,'Sessão encerrada pelo horário de funcionamento.');
         }
         req.sessionId = dadosToken.jti;
