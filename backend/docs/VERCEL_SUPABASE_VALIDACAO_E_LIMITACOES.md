@@ -45,7 +45,7 @@ prisma generate && tsc --project tsconfig.build.json
 
 A configuração `backend/prisma.config.ts` torna `DIRECT_URL` opcional para geração do Prisma Client; operações de migração continuam dependendo da URL direta configurada. O `tsconfig.build.json` compila o cliente gerado de `src/generated/prisma` para `dist/generated/prisma`, caminho importado por `src/config/prisma.js`.
 
-O workflow GitHub Actions executa `npm run postinstall` com URLs PostgreSQL fictícias de teste e, portanto, verifica geração e compilação sem acessar o banco real ou aplicar migrações. O resultado deve ser lido no run vinculado à revisão desta issue.
+O workflow GitHub Actions executa `npm run postinstall` com URLs PostgreSQL fictícias de teste e, portanto, verifica geração e compilação sem acessar o banco real ou aplicar migrações. A execução mais recente está registrada em [Backend tests — run #107](https://github.com/bernardomam/-CORPORATE-LOGISTICS-CHAT/actions/runs/46749815008), concluída com os jobs unit e integration em success.
 
 ### 2.3 Pooler Supabase
 
@@ -170,9 +170,9 @@ A estratégia correta é continuar a partir da `main` atual e abrir PRs pequenos
 | Endpoint público e conexão PostgreSQL pela Vercel | **Pendente de comprovação independente.** A conexão Vercel disponível nesta revisão não teve permissão para listar/inspecionar os projetos/deployments; a consulta pública de `/api/status` não retornou resposta HTTP verificável. A Issue #99 contém relato do responsável de funcionamento em produção em 27/11, mas isso não equivale a uma verificação feita nesta revisão. |
 | Variáveis, pooler e role efetiva do runtime | **Parcial.** Código, role, RLS, grants e histórico de migrações foram inspecionados. Falta conferir os nomes/ambientes das variáveis guardadas no painel e provar que o runtime Vercel conecta como `callzup_app`. |
 | Reconciliação da PR #106 | **Concluído.** PR #106 fechada sem merge; integração posterior ocorreu pelas PRs #107, #129, #130 e #138. |
-| Build Prisma e TypeScript | **Concluído pelo CI quando o workflow atualizado passar.** O workflow executa `npm run postinstall`, que executa `prisma generate` e `tsc --project tsconfig.build.json`. Isso não é uma migração de banco. |
+| Build Prisma e TypeScript | **Concluído em CI.** O run #107 executou `npm run postinstall` (`prisma generate` + `tsc --project tsconfig.build.json`) sem erro. Isso não é uma migração de banco. |
 | Testes reais de autenticação, isolamento, CRUD, grupos, mensagens, CORS e deploy | **Parcial.** Há evidências históricas de testes locais e CI; os testes HTTP com contas reais dependem de `API_TEST_URL`, tokens e IDs de teste que não foram fornecidos ao runner. A validação end-to-end em produção permanece pendente. |
-| Regra de 08h–18h em operações autenticadas | **Implementada no código e coberta por testes automatizados adicionados nesta revisão.** Aprovação depende do resultado do workflow que inclui os testes de fronteira do middleware. |
+| Regra de 08h–18h em operações autenticadas | **Implementada e aprovada em CI.** O run #107 aprovou os seis testes de sessão, incluindo 07:59:59, 08:00, 17:59:59 e 18:00, com middleware usando a função compartilhada. A validação end-to-end em Production permanece pendente. |
 | Limitações de realtime, arquivos e Functions | **Documentado** nesta seção. |
 
 ## 9. Procedimento final de validação operacional
@@ -188,3 +188,5 @@ Quando o responsável com acesso ao workspace Vercel confirmar as permissões, c
 7. Confirmar que o deployment de produção corresponde ao commit aprovado e repetir os fluxos críticos depois da publicação.
 
 Até a conclusão desses passos, não declarar o backend, RLS efetivo e os fluxos end-to-end como independentemente validados nesta revisão.
+
+O resultado CI #107 foi concluído em 01/12/2026: jobs unit e integration em success; integração com 16 testes aprovados e 0 falhas. Ver [execução do GitHub Actions](https://github.com/bernardomam/-CORPORATE-LOGISTICS-CHAT/actions/runs/46749815008).
