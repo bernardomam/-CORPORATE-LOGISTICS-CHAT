@@ -92,6 +92,21 @@ Foram adicionados testes de integração do middleware em `backend/tests/auth-ti
 
 A Issue #91 registra a história dessa correção. O merge da PR #130 inclui alterações em `authMiddleware.js`, `authService.js` e `horarioFuncionamento.js`. O resultado do workflow deve ser consultado antes de considerar a cobertura automatizada aprovada.
 
+## 4.1 Resultado da execução automatizada — 01/12/2026
+
+O workflow [Backend tests — run #107](https://github.com/bernardomam/-CORPORATE-LOGISTICS-CHAT/actions/runs/46749815008), executado no commit `e41898bfa550771255dba13b91817f5d07f25a42`, terminou com os jobs `unit` e `integration` em **success**.
+
+No job de integração:
+- `npm run postinstall` concluiu, gerando Prisma Client 7.10.1 e executando `tsc --project tsconfig.build.json` sem erro.
+- Os 16 testes do comando de integração passaram, com 0 falhas.
+- Foram aprovados os seis casos da regra de sessão, incluindo bloqueio às 18h mesmo com JWT ainda não expirado.
+- Foram aprovados os três cenários de preflight CORS.
+- Também passaram os seis testes existentes de horário de mensagens e o teste de inicialização/health da API.
+
+No job unitário, `npm run test:unit` e a verificação sintática dos arquivos JavaScript terminaram com sucesso.
+
+**Limites deste resultado:** o job usa URLs PostgreSQL fictícias e não conecta ao banco Supabase de produção. O teste de startup valida `/api/health` no servidor local iniciado pelo teste; ele não demonstra que o endpoint público Vercel `/api/status` esteja ativo ou ligado ao PostgreSQL real. Os testes de autenticação, CRUD, grupos, mensagens e isolamento entre empresas com contas reais continuam condicionados a um ambiente de teste com tokens e IDs próprios.
+
 ## 5. CORS e integração frontend-backend
 
 O backend aceita:
