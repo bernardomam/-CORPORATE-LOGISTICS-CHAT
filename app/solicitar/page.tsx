@@ -10,7 +10,7 @@ type Admin = { id: string; name: string; role: string };
 type Solicitacao = { id: string; status: string; requester?: { name: string }; requestedUser?: { name: string } };
 
 export default function SolicitarPage() {
-  const { token } = useAuth();
+  const { token, usuario } = useAuth();
 
   const [admins, setAdmins] = useState<Admin[]>([]);
   const [solicitacoes, setSolicitacoes] = useState<Solicitacao[]>([]);
@@ -30,16 +30,16 @@ export default function SolicitarPage() {
     setSolicitacoes([]);
     void api("/api/users/colegas", { method: "GET", token }).then(dados => {
       if (cancelado) return;
-      if (!Array.isArray(dados?.usuarios)) throw new Error("Lista de administradores inválida.");
-      setAdmins(dados.usuarios.filter((u: Admin) => u.role === "IT_ADMIN"));
+      if (!Array.isArray(dados?.usuarios)) throw new Error("Lista de funcionários inválida.");
+      setAdmins(dados.usuarios.filter((u: Admin) => u.id !== usuario?.id && ["USER", "IT_ADMIN"].includes(u.role)));
     }).catch(error => {
-      if (!cancelado) setErro(error instanceof Error ? error.message : "Não foi possível carregar os administradores.");
+      if (!cancelado) setErro(error instanceof Error ? error.message : "Não foi possível carregar os funcionários.");
     }).finally(() => { if (!cancelado) setCarregando(false); });
     void api("/api/chat-requests/minhas", { method: "GET", token }).then(dados => {
       if (!cancelado && Array.isArray(dados?.solicitacoes)) setSolicitacoes(dados.solicitacoes);
     }).catch(() => { if (!cancelado) setErroHistorico("Não foi possível carregar o histórico."); });
     return () => { cancelado = true; };
-  }, [token]);
+  }, [token, usuario?.id]);
 
   async function enviar() {
     const admin = admins.find((item) => item.id === escolhido);
@@ -47,7 +47,7 @@ export default function SolicitarPage() {
     if (!admin) return;
 
     if (!admin.id) {
-      setErro("O ID deste administrador ainda precisa ser configurado.");
+      setErro("O ID deste funcionário ainda precisa ser configurado.");
       return;
     }
 
@@ -70,7 +70,7 @@ export default function SolicitarPage() {
       });
 
       if (resultado?.solicitacao) setSolicitacoes(anteriores => [resultado.solicitacao, ...anteriores]);
-      setMensagem("Solicitação enviada com sucesso!");
+      setMensagem(resultado?.notificacaoEmail === "enviado" ? "Solicitação registrada e notificação enviada à TI!" : "Solicitação registrada. Não foi possível confirmar o envio do e-mail; a TI pode analisá-la no painel.");
       setEscolhido("");
     } catch (error) {
       setErro(
@@ -84,18 +84,18 @@ export default function SolicitarPage() {
   }
 
   return (
-    <main className="min-h-screen bg-white flex justify-center">
+    <main className="min-h-screen bg-white flex justify-center md:pl-56">
       <div className="w-full max-w-sm px-5 pt-8 pb-24">
         <h1 className="text-2xl font-bold text-[#1e2a78]">
           Solicitar conversa privada
         </h1>
 
         <p className="mt-1 text-sm font-medium text-slate-600">
-          Escolha um administrador da TI. A solicitação precisa ser aprovada.
+          Escolha um funcionário da empresa. A solicitação precisa ser aprovada.
         </p>
 
-        {carregando && <p className="mt-4 text-sm text-slate-500">Carregando administradores...</p>}
-        {!carregando && admins.length === 0 && <p className="mt-4 text-sm text-slate-500">Nenhum administrador disponível.</p>}
+        {carregando && <p className="mt-4 text-sm text-slate-500">Carregando funcionários...</p>}
+        {!carregando && admins.length === 0 && <p className="mt-4 text-sm text-slate-500">Nenhum funcionário disponível.</p>}
         <ul className="mt-4 space-y-2">
           {admins.map((admin) => (
             <li key={admin.id}>
