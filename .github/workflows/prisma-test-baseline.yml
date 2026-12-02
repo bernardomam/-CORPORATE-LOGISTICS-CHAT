@@ -1,0 +1,35 @@
+name: Prisma test baseline
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: prisma-test-baseline
+  cancel-in-progress: false
+jobs:
+  baseline:
+    if: github.ref == 'refs/heads/feat/message-receipts'
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DIRECT_URL: ${{ secrets.PRISMA_TEST_DIRECT_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify test-only connection
+        run: |
+          node --input-type=module -e 'const u=new URL(process.env.DIRECT_URL); const ref="xmotptjfzvcagtiqtixd"; if (!(u.hostname==="db."+ref+".supabase.co" || (u.hostname.endsWith(".pooler.supabase.com") && decodeURIComponent(u.username)==="postgres."+ref)) || u.port==="6543" || u.pathname!=="/postgres") throw Error("Expected dedicated test database connection");'
+      - run: npm ci --ignore-scripts
+      - name: Verify schema compatibility
+        run: |
+          npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - name: Register previously applied migrations
+        run: |
+          for file in prisma/migrations/*/migration.sql; do
+            npx prisma migrate resolve --applied "$(basename "$(dirname "$file")")"
+          done
+      - run: npx prisma migrate status
