@@ -37,7 +37,7 @@ jobs:
         env:
           DATABASE_URL: postgresql://test:test@127.0.0.1:5432/test
           DIRECT_URL: postgresql://test:test@127.0.0.1:5432/test
-      - run: node --test tests/horario.integration.test.js tests/startup.test.js tests/auth-time-boundary.integration.test.js tests/cors.integration.test.js
+      - run: node --test tests/horario.integration.test.js tests/startup.test.js tests/auth-time-boundary.integration.test.js tests/cors.integration.test.js tests/message-receipts.test.js
   frontend:
     runs-on: ubuntu-latest
     steps:
