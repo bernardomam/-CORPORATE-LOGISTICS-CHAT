@@ -1,5 +1,6 @@
 name: Prepare SMTP dependency
 on:
+  workflow_dispatch:
   push:
     branches: [feat/chat-request-email]
     paths: [.github/workflows/email-dependency.yml]
@@ -17,8 +18,9 @@ jobs:
         working-directory: backend
         run: |
           npm install nodemailer --save-exact --package-lock-only --ignore-scripts
-          npm audit --audit-level=low
           npm ci --ignore-scripts
+          npm audit --audit-level=low
+          node --test tests/chat-request-email.test.js
       - name: Commit dependency files
         run: |
           git config user.name 'github-actions[bot]'
