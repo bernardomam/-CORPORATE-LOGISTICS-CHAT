@@ -129,29 +129,3 @@ jobs:
         if: always()
         working-directory: backend
         run: npm audit --json
-  dependency-repair-preview:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/message-receipts'
-    permissions:
-      contents: write
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - name: Repair and verify dependencies
-        run: |
-          npm audit fix --package-lock-only --ignore-scripts
-          (cd backend && npm audit fix --package-lock-only --ignore-scripts)
-          npm audit --json
-          (cd backend && npm audit --json)
-          npm ci --ignore-scripts
-          (cd backend && npm ci --ignore-scripts)
-      - name: Save verified lockfiles to feature branch
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add package.json package-lock.json backend/package.json backend/package-lock.json
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -m "Fix audited frontend and backend dependencies"
-          git push origin HEAD:refs/heads/feat/message-receipts
