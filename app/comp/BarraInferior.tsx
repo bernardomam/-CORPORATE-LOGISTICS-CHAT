@@ -75,7 +75,6 @@
     }
 
     const menu = menus[perfil];
-    const itensMenu = menu.filter((item) => item.nome !== "Perfil");
     const itemPerfil = menu.find((item) => item.nome === "Perfil")!;
 
     function icone(item: (typeof menu)[number]) {
@@ -129,13 +128,13 @@
             </p>
           </div>
 
-          <div className="flex w-full items-center justify-around gap-1 md:flex-col md:items-stretch md:justify-start md:gap-2">
-            {itensMenu.map((item) => (
+          <div className="grid w-full grid-cols-3 items-center gap-1 md:flex md:flex-col md:items-stretch md:justify-start md:gap-2">
+            {menu.map((item) => (
               <Link
                 key={item.nome}
                 href={item.href}
                 aria-current={item.nome === ativo ? "page" : undefined}
-                className={linkClasses(item.nome)}
+                className={`${linkClasses(item.nome)} mx-auto w-full max-w-[112px] md:mx-0 md:max-w-none ${item.nome === "Perfil" ? "md:hidden" : ""}`}
               >
                 {icone(item)}
                 <span className="text-[10px] font-semibold md:text-sm">
@@ -168,16 +167,6 @@
             </p>
           </div>
 
-          <Link
-            href={itemPerfil.href}
-            aria-current={itemPerfil.nome === ativo ? "page" : undefined}
-            className={`flex flex-col items-center justify-center gap-1 rounded-xl px-2 py-2 md:hidden ${
-              itemPerfil.nome === ativo ? "text-[#5146e5]" : "text-slate-500"
-            }`}
-          >
-            {icone(itemPerfil)}
-            <span className="text-[10px] font-semibold">Perfil</span>
-          </Link>
         </nav>
       </>
     );
