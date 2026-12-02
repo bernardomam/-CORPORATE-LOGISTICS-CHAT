@@ -40,6 +40,7 @@ type Msg = {
 
 type MensagemBackend = {
   id: string;
+  status?: Status;
   content?: string;
   type?: string;
   text?: string;
@@ -417,7 +418,7 @@ export default function ChatCliente({
 
           return {
             arquivo: anexo,
-            status: "enviada",
+            status: mensagem.status === "lida" || mensagem.status === "entregue" ? mensagem.status : "enviada",
             id: String(mensagem.id),
             minha: String(remetenteId) === String(usuario?.id),
             remetenteNome: mensagem.sender?.name?.trim() || undefined,
@@ -499,6 +500,53 @@ export default function ChatCliente({
       window.removeEventListener("focus", aoRetornar);
     };
   }, [carregarMensagens, token]);
+
+
+  // Acknowledge only messages actually received by this client; read requires viewport visibility.
+  useEffect(() => {
+    if (!token || somenteLeitura || !msgs.length || !usuario?.id) return;
+    const controller = new AbortController();
+    const rota = tipoConversa === "grupo"
+      ? `/api/group-messages/${id}/receipts`
+      : `/api/private-chats/${id}/receipts`;
+    const recebidas = msgs.filter(m => !m.minha).map(m => m.id);
+    const enviar = async (ids: string[], status: "entregue" | "lida") => {
+      for (let i = 0; i < ids.length && !controller.signal.aborted; i += 100) {
+        try {
+          await api(rota, { method: "POST", token, signal: controller.signal,
+            body: JSON.stringify({ ids: ids.slice(i, i + 100), status }) });
+        } catch { /* Retry on the next polling cycle. */ }
+      }
+    };
+    void enviar(recebidas, "entregue");
+    const permitidas = new Set(recebidas);
+    const visiveis = new Set<string>();
+    const confirmarVisiveis = () => {
+      if (document.visibilityState === "visible" && document.hasFocus()) {
+        void enviar([...visiveis], "lida");
+      }
+    };
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const mensagemId = (entry.target as HTMLElement).dataset.receiptId;
+        if (!mensagemId || !permitidas.has(mensagemId)) continue;
+        if (entry.isIntersecting) visiveis.add(mensagemId);
+        else visiveis.delete(mensagemId);
+      }
+      confirmarVisiveis();
+    }, { threshold: 0 });
+    document.querySelectorAll("[data-receipt-id]").forEach(el => observer.observe(el));
+    document.addEventListener("visibilitychange", confirmarVisiveis);
+    window.addEventListener("focus", confirmarVisiveis);
+    const retry = setInterval(confirmarVisiveis, 4000);
+    return () => {
+      controller.abort();
+      observer.disconnect();
+      clearInterval(retry);
+      document.removeEventListener("visibilitychange", confirmarVisiveis);
+      window.removeEventListener("focus", confirmarVisiveis);
+    };
+  }, [msgs, token, somenteLeitura, usuario?.id, tipoConversa, id]);
 
   const idsImagens = msgs
     .filter((mensagem) => mensagem.arquivo?.tipo === "imagem")
@@ -938,6 +986,7 @@ export default function ChatCliente({
                 )}
 
                 <div
+                  data-receipt-id={!m.minha ? m.id : undefined}
                   className={`flex w-full min-w-0 ${
                     m.minha ? "justify-end" : "justify-start"
                   }`}
