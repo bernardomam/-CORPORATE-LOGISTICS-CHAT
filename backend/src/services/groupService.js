@@ -272,7 +272,13 @@ async function listarGruposInterno(tx, usuario) {
             companyId: usuario.companyId
         },
         include: {
-            members: integrantesAtivos
+            members: integrantesAtivos,
+            messages: {
+                    where: { companyId: usuario.companyId },
+                    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                    take: 1,
+                    select: { id: true, content: true, type: true, userId: true, createdAt: true, sender: { select: { name: true } } }
+                }
         },
         orderBy: {
             name: 'asc'
