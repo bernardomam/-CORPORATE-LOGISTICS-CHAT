@@ -24,18 +24,21 @@ export function confirmarRecibos(tipo) {
                 return res.status(400).json({sucesso:false,mensagem:'Confirmação inválida.'});
             }
             const usuario = req.user;
-            await executarComContextoRLS(usuario, async tx => {
+            const confirmados = await executarComContextoRLS(usuario, async tx => {
                 const grupo = tipo === 'grupo';
                 const where = {id:req.params.id,companyId:usuario.companyId,status:'ACTIVE',members:{some:{userId:usuario.id,...(grupo?{leftAt:null}:{})}}};
                 const conversa = grupo ? await tx.group.findFirst({where,select:{id:true}}) : await tx.privateChat.findFirst({where,select:{id:true}});
                 if (!conversa) throw Object.assign(new Error('Conversa não autorizada.'),{status:403});
                 const agora = new Date();
+                const filtro = {userId:usuario.id,messageId:{in:ids},message:{companyId:usuario.companyId,userId:{not:usuario.id},...(grupo?{groupId:conversa.id}:{privateChatId:conversa.id})}};
                 await tx.messageReceipt.updateMany({
-                    where:{userId:usuario.id,messageId:{in:ids},message:{companyId:usuario.companyId,userId:{not:usuario.id},...(grupo?{groupId:conversa.id}:{privateChatId:conversa.id})},...(status==='lida'?{readAt:null}:{deliveredAt:null})},
+                    where:{...filtro,...(status==='lida'?{readAt:null}:{deliveredAt:null})},
                     data:status==='lida'?{deliveredAt:agora,readAt:agora}:{deliveredAt:agora}
                 });
+                const recibos = await tx.messageReceipt.findMany({where:{...filtro,...(status==='lida'?{readAt:{not:null}}:{deliveredAt:{not:null}})},select:{messageId:true}});
+                return recibos.map(r => r.messageId);
             });
-            return res.json({sucesso:true});
+            return res.json({sucesso:true,confirmados});
         } catch(error) { return next(error); }
     };
 }
