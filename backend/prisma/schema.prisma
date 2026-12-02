@@ -230,10 +230,10 @@ model GroupRequest {
   status ChatRequestStatus @default(PENDING)
   createdAt DateTime @default(now())
   reviewedAt DateTime?
-  company Company @relation(fields:[companyId],references:[id])
-  requester User @relation("GroupRequester",fields:[requesterId],references:[id])
-  reviewer User? @relation("GroupReviewer",fields:[reviewedById],references:[id])
-  group Group? @relation(fields:[groupId],references:[id])
+  company Company @relation(fields:[companyId],references:[id], onDelete: NoAction, onUpdate: NoAction)
+  requester User @relation("GroupRequester",fields:[requesterId],references:[id], onDelete: NoAction, onUpdate: NoAction)
+  reviewer User? @relation("GroupReviewer",fields:[reviewedById],references:[id], onDelete: SetNull, onUpdate: NoAction)
+  group Group? @relation(fields:[groupId],references:[id], onDelete: SetNull, onUpdate: NoAction)
   @@index([companyId,status])
 }
 model AuthAttempt {
@@ -248,7 +248,7 @@ model AuthSession {
   userId String @db.Uuid
   expiresAt DateTime @db.Timestamptz(6)
   revokedAt DateTime? @db.Timestamptz(6)
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
   @@index([userId])
   @@index([expiresAt])
 }
