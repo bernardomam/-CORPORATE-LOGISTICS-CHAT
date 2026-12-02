@@ -303,6 +303,11 @@ export default function ChatCliente({
 
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [carregandoMensagens, setCarregandoMensagens] = useState(true);
+  const [erroHistorico, setErroHistorico] = useState("");
+  const sequenciaHistorico = useRef(0);
+  const chaveHistorico = JSON.stringify([id, tipoConversa, token, usuario?.id]);
+  const chaveHistoricoAtual = useRef(chaveHistorico);
+  chaveHistoricoAtual.current = chaveHistorico;
   const [texto, setTexto] = useState("");
   const [aviso, setAviso] = useState("");
   const [confirmacao, setConfirmacao] = useState("");
@@ -320,16 +325,17 @@ export default function ChatCliente({
 
   const horarioPermitido = dentroDoHorario();
 
-  const carregarMensagens = useCallback(async () => {
+  const carregarMensagens = useCallback(async (silencioso = false, signal?: AbortSignal) => {
+    if (chaveHistoricoAtual.current !== chaveHistorico || signal?.aborted) return null;
+    const sequencia = ++sequenciaHistorico.current;
+    const vigente = () => chaveHistoricoAtual.current === chaveHistorico && sequenciaHistorico.current === sequencia && !signal?.aborted;
     if (!token) {
       setCarregandoMensagens(false);
-      setAviso("Sessão não encontrada. Entre novamente na sua conta.");
+      setErroHistorico("Sessão não encontrada. Entre novamente na sua conta.");
       return;
     }
 
     try {
-      setAviso("");
-
       const rota =
         tipoConversa === "grupo"
           ? `/api/group-messages/${id}`
@@ -338,6 +344,8 @@ export default function ChatCliente({
       const dados = await api(rota, {
         method: "GET",
         token,
+        cache: "no-store",
+        signal,
       });
 
       if (dados?.sucesso === false) {
@@ -438,25 +446,58 @@ export default function ChatCliente({
         }
       );
 
-      setMsgs(formatadas);
+      if (!vigente()) return null;
+      setMsgs(anteriores => JSON.stringify(anteriores) === JSON.stringify(formatadas) ? anteriores : formatadas);
+      setErroHistorico("");
       return formatadas;
     } catch (error) {
-      setAviso(
-        error instanceof Error
-          ? error.message
-          : "Não foi possível carregar as mensagens."
-      );
+      if (vigente() && !silencioso) {
+        setErroHistorico(error instanceof Error ? error.message : "Não foi possível carregar as mensagens.");
+      }
       return null;
     } finally {
-      setCarregandoMensagens(false);
+      if (vigente()) setCarregandoMensagens(false);
     }
-  }, [id, tipoConversa, token, usuario?.id]);
+  }, [id, tipoConversa, token, usuario?.id, chaveHistorico]);
 
   useEffect(() => {
     setMsgs([]);
+    setErroHistorico("");
     setCarregandoMensagens(true);
-    void carregarMensagens();
-  }, [carregarMensagens]);
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let consultando = false;
+    let primeiraConsulta = true;
+    const atualizar = async () => {
+      if (controller.signal.aborted || consultando) return;
+      if (!primeiraConsulta && document.visibilityState !== "visible") return;
+      if (timer !== undefined) clearTimeout(timer);
+      consultando = true;
+      try {
+        await carregarMensagens(!primeiraConsulta, controller.signal);
+      } finally {
+        primeiraConsulta = false;
+        consultando = false;
+        if (!controller.signal.aborted && token && document.visibilityState === "visible") {
+          timer = setTimeout(() => void atualizar(), 4000);
+        }
+      }
+    };
+    const aoRetornar = () => {
+      if (document.visibilityState === "visible") void atualizar();
+      else if (timer !== undefined) clearTimeout(timer);
+    };
+    void atualizar();
+    document.addEventListener("visibilitychange", aoRetornar);
+    window.addEventListener("focus", aoRetornar);
+    return () => {
+      controller.abort();
+      sequenciaHistorico.current++;
+      if (timer !== undefined) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", aoRetornar);
+      window.removeEventListener("focus", aoRetornar);
+    };
+  }, [carregarMensagens, token]);
 
   const idsImagens = msgs
     .filter((mensagem) => mensagem.arquivo?.tipo === "imagem")
@@ -870,7 +911,8 @@ export default function ChatCliente({
           )}
 
           {somenteLeitura && aviso && <p className="py-4 text-center text-sm text-red-600">{aviso}</p>}
-          {!carregandoMensagens && !aviso && msgs.length === 0 && (
+          {erroHistorico && <p role="alert" className="py-4 text-center text-sm text-red-600">{erroHistorico}</p>}
+          {!carregandoMensagens && !erroHistorico && !aviso && msgs.length === 0 && (
             <p className="py-6 text-center text-sm text-slate-400">
               Nenhuma mensagem nesta conversa.
             </p>
