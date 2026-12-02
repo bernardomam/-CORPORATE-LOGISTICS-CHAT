@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --ignore-scripts
+      - run: npm ci --ignore-scripts
       - run: npm run test:unit
       - run: find src -name '*.js' -not -path '*/generated/*' -print0 | xargs -0 -n1 node --check
   integration:
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --ignore-scripts
+      - run: npm ci --ignore-scripts
       - run: npx prisma validate
         env:
           DIRECT_URL: postgresql://test:test@127.0.0.1:5432/test
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --ignore-scripts
+      - run: npm ci --ignore-scripts
       - run: npm run postinstall
       - run: npx prisma db push
       - name: Install test RLS snapshot
@@ -125,34 +125,33 @@ jobs:
           node-version: '22'
       - name: Frontend locked dependencies
         run: npm audit --json
-        continue-on-error: true
       - name: Backend locked dependencies
+        if: always()
         working-directory: backend
         run: npm audit --json
   dependency-repair-preview:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/feat/message-receipts'
+    permissions:
+      contents: write
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Generate compatible lockfile fixes
+      - name: Repair and verify dependencies
         run: |
-          npm audit fix --package-lock-only --ignore-scripts || true
-          (cd backend && npm audit fix --package-lock-only --ignore-scripts) || true
-          git diff -- package.json package-lock.json backend/package.json backend/package-lock.json
-      - name: Audit proposed frontend lock
-        run: npm audit --json
-        continue-on-error: true
-      - name: Audit proposed backend lock
-        working-directory: backend
-        run: npm audit --json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: proposed-dependency-locks
-          path: |
-            package.json
-            package-lock.json
-            backend/package.json
-            backend/package-lock.json
+          npm audit fix --package-lock-only --ignore-scripts
+          (cd backend && npm audit fix --package-lock-only --ignore-scripts)
+          npm audit --json
+          (cd backend && npm audit --json)
+          npm ci --ignore-scripts
+          (cd backend && npm ci --ignore-scripts)
+      - name: Save verified lockfiles to feature branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json backend/package.json backend/package-lock.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Fix audited frontend and backend dependencies"
+          git push origin HEAD:refs/heads/feat/message-receipts
