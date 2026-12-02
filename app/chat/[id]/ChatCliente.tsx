@@ -502,6 +502,8 @@ export default function ChatCliente({
   }, [carregarMensagens, token]);
 
 
+  const recibosConfirmados = useRef<{ chave: string; entregue: Set<string>; lida: Set<string> }>({ chave: "", entregue: new Set(), lida: new Set() });
+
   // Acknowledge only messages actually received by this client; read requires viewport visibility.
   useEffect(() => {
     if (!token || somenteLeitura || !msgs.length || !usuario?.id) return;
@@ -510,12 +512,26 @@ export default function ChatCliente({
       ? `/api/group-messages/${id}/receipts`
       : `/api/private-chats/${id}/receipts`;
     const recebidas = msgs.filter(m => !m.minha).map(m => m.id);
+    const chave = JSON.stringify([usuario.id, tipoConversa, id]);
+    if (recibosConfirmados.current.chave !== chave) {
+      recibosConfirmados.current = { chave, entregue: new Set(), lida: new Set() };
+    }
+    const confirmados = recibosConfirmados.current;
+    const pendentes = { entregue: new Set<string>(), lida: new Set<string>() };
     const enviar = async (ids: string[], status: "entregue" | "lida") => {
+      ids = ids.filter(id => !confirmados[status].has(id) && !pendentes[status].has(id));
+      ids.forEach(id => pendentes[status].add(id));
       for (let i = 0; i < ids.length && !controller.signal.aborted; i += 100) {
+        const lote = ids.slice(i, i + 100);
         try {
           await api(rota, { method: "POST", token, signal: controller.signal,
-            body: JSON.stringify({ ids: ids.slice(i, i + 100), status }) });
-        } catch { /* Retry on the next polling cycle. */ }
+            body: JSON.stringify({ ids: lote, status }) });
+          if (!controller.signal.aborted) lote.forEach(id => {
+            confirmados[status].add(id);
+            if (status === "lida") confirmados.entregue.add(id);
+          });
+        } catch { /* Retry on the next interval. */ }
+        finally { lote.forEach(id => pendentes[status].delete(id)); }
       }
     };
     void enviar(recebidas, "entregue");
@@ -530,15 +546,18 @@ export default function ChatCliente({
       for (const entry of entries) {
         const mensagemId = (entry.target as HTMLElement).dataset.receiptId;
         if (!mensagemId || !permitidas.has(mensagemId)) continue;
-        if (entry.isIntersecting) visiveis.add(mensagemId);
+        if (entry.isIntersecting && entry.intersectionRatio > 0) visiveis.add(mensagemId);
         else visiveis.delete(mensagemId);
       }
       confirmarVisiveis();
-    }, { threshold: 0 });
+    }, { threshold: 0.01 });
     document.querySelectorAll("[data-receipt-id]").forEach(el => observer.observe(el));
     document.addEventListener("visibilitychange", confirmarVisiveis);
     window.addEventListener("focus", confirmarVisiveis);
-    const retry = setInterval(confirmarVisiveis, 4000);
+    const retry = setInterval(() => {
+      void enviar(recebidas, "entregue");
+      confirmarVisiveis();
+    }, 4000);
     return () => {
       controller.abort();
       observer.disconnect();
