@@ -1,3 +1,4 @@
+import { confirmarRecibos } from '../services/messageReceiptService.js';
 
 import express from 'express';
 
@@ -18,6 +19,7 @@ const router = express.Router();
 
 // Somente usuarios autenticados
 router.use(autenticarToken);
+router.post('/:id/receipts', confirmarRecibos('grupo'));
 
 // Consultar mensagens de um grupo
 router.get('/:id', listarMensagens);
