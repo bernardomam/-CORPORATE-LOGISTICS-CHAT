@@ -108,14 +108,14 @@ export async function solicitarConversa(
     requestedUserId
 ) {
     validarEmpresa(usuario);
-    validarHorario();
-
-    if (!['USER', 'IT_ADMIN'].includes(usuario.role)) {
+    if (usuario.role !== 'USER') {
         throw criarErro(
             'Perfil sem permissao para solicitar conversas.',
             403
         );
     }
+
+    validarHorario();
 
     if (
         typeof requestedUserId !== 'string' ||
