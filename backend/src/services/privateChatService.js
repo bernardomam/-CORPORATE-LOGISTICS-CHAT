@@ -176,7 +176,8 @@ export async function listarConversasPrivadas(usuario) {
 
     return executarComContextoRLS(
         usuario,
-        (tx) => tx.privateChat.findMany({
+        async (tx) => {
+            const conversas = await tx.privateChat.findMany({
             where: {
                 companyId: usuario.companyId,
                 status: 'ACTIVE',
@@ -212,7 +213,17 @@ export async function listarConversasPrivadas(usuario) {
             orderBy: {
                 updatedAt: 'desc'
             }
-        })
+        });
+            if (!conversas.length) return conversas;
+            const campo = 'privateChatId';
+            const contagens = await tx.message.groupBy({
+                by: [campo],
+                where: { companyId: usuario.companyId, [campo]: { in: conversas.map(c => c.id) }, userId: { not: usuario.id }, receipts: { some: { userId: usuario.id, readAt: null } } },
+                _count: { _all: true }
+            });
+            const porId = new Map(contagens.map(c => [c[campo], c._count._all]));
+            return conversas.map(c => ({ ...c, unreadCount: porId.get(c.id) ?? 0 }));
+        }
     );
 }
 
