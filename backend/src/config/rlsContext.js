@@ -51,7 +51,7 @@ export async function executarComContextoRLS(usuario, operacao) {
                      AND c.relkind IN ('r', 'p')
                      AND c.relname IN ('Company', 'User', 'Department', 'Group',
                        'GroupMember', 'Message', 'MessageReaction', 'PrivateChat',
-                       'PrivateChatMember', 'ChatRequest', 'GroupRequest')
+                       'PrivateChatMember', 'ChatRequest', 'GroupRequest', 'MessageReceipt')
                      AND (NOT c.relrowsecurity OR pg_has_role(c.relowner, 'USAGE'))
                  ) AS tabelas_protegidas
           FROM pg_roles r WHERE r.rolname = current_user
