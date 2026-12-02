@@ -22,3 +22,35 @@ CREATE POLICY receipt_update ON public."MessageReceipt" FOR UPDATE TO callzup_ap
  AND (EXISTS (SELECT 1 FROM public."GroupMember" g WHERE g."groupId"=m."groupId" AND g."userId"="MessageReceipt"."userId" AND g."leftAt" IS NULL)
  OR EXISTS (SELECT 1 FROM public."PrivateChatMember" p WHERE p."privateChatId"=m."privateChatId" AND p."userId"="MessageReceipt"."userId")))
 ) WITH CHECK ("userId" = nullif(current_setting('app.user_id',true),'')::uuid);
+
+CREATE INDEX "MessageReceipt_userId_idx" ON public."MessageReceipt" ("userId");
+-- Internal trigger only; snapshot recipients at message creation, including attachments.
+CREATE SCHEMA IF NOT EXISTS callzup_internal;
+REVOKE ALL ON SCHEMA callzup_internal FROM PUBLIC, anon, authenticated;
+CREATE FUNCTION callzup_internal.snapshot_message_recipients() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = '' AS $$
+BEGIN
+ INSERT INTO public."MessageReceipt" ("messageId","userId")
+ SELECT NEW.id, u.id FROM public."User" u
+ WHERE u."companyId"=NEW."companyId" AND u.status='ACTIVE' AND u.id<>NEW."userId"
+ AND (EXISTS (SELECT 1 FROM public."GroupMember" g WHERE g."groupId"=NEW."groupId" AND g."userId"=u.id AND g."leftAt" IS NULL)
+ OR EXISTS (SELECT 1 FROM public."PrivateChatMember" p WHERE p."privateChatId"=NEW."privateChatId" AND p."userId"=u.id))
+ ON CONFLICT DO NOTHING;
+ RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION callzup_internal.snapshot_message_recipients() FROM PUBLIC, anon, authenticated, callzup_app;
+CREATE TRIGGER snapshot_message_recipients AFTER INSERT ON public."Message"
+FOR EACH ROW EXECUTE FUNCTION callzup_internal.snapshot_message_recipients();
+-- Preserve first acknowledgement and prevent client-supplied timestamps.
+CREATE FUNCTION callzup_internal.normalize_message_receipt() RETURNS trigger
+LANGUAGE plpgsql SET search_path = '' AS $$
+BEGIN
+ NEW."deliveredAt" := COALESCE(OLD."deliveredAt", CASE WHEN NEW."deliveredAt" IS NOT NULL OR NEW."readAt" IS NOT NULL THEN statement_timestamp() END);
+ NEW."readAt" := COALESCE(OLD."readAt", CASE WHEN NEW."readAt" IS NOT NULL THEN statement_timestamp() END);
+ RETURN NEW;
+END;
+$$;
+REVOKE ALL ON FUNCTION callzup_internal.normalize_message_receipt() FROM PUBLIC, anon, authenticated;
+CREATE TRIGGER normalize_message_receipt BEFORE UPDATE ON public."MessageReceipt"
+FOR EACH ROW EXECUTE FUNCTION callzup_internal.normalize_message_receipt();
