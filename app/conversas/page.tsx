@@ -9,6 +9,37 @@ import BarraInferior from "../comp/BarraInferior";
 import { useAuth } from "../contextos/AuthContext";
 import { api } from "../lib/api";
 
+type UltimaMensagem = {
+  content?: string;
+  type?: string;
+  userId?: string;
+  createdAt?: string;
+  sender?: { name?: string };
+};
+
+function horarioUltimaMensagem(data?: string) {
+  if (!data) return "";
+  const instante = new Date(data);
+  if (Number.isNaN(instante.getTime())) return "";
+  const fuso = "America/Sao_Paulo";
+  const dia = new Intl.DateTimeFormat("pt-BR", { timeZone: fuso });
+  if (dia.format(instante) === dia.format(new Date())) {
+    return new Intl.DateTimeFormat("pt-BR", { timeZone: fuso, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(instante);
+  }
+  return dia.format(instante);
+}
+
+function previaMensagem(mensagem?: UltimaMensagem) {
+  if (!mensagem) return "Nenhuma mensagem";
+  if (mensagem.type === "IMAGE") return "📷 Foto";
+  if (mensagem.type === "FILE") return "📎 Documento PDF";
+  return mensagem.content || "Mensagem";
+}
+
+function compararAtividade(a: { ultima?: UltimaMensagem }, b: { ultima?: UltimaMensagem }) {
+  return (Date.parse(b.ultima?.createdAt || "") || 0) - (Date.parse(a.ultima?.createdAt || "") || 0);
+}
+
 type Participante = {
   id: string;
   nome: string;
@@ -35,6 +66,7 @@ type Membro = {
 type ConversaBackend = {
   id: string | number;
   members?: Membro[];
+  messages?: UltimaMensagem[];
 };
 
 type RespostaConversas = {
@@ -46,6 +78,7 @@ type RespostaConversas = {
 type Conversa = {
   id: string;
   participante: Participante;
+  ultima?: UltimaMensagem;
 };
 
 export default function ConversasPage() {
@@ -103,6 +136,7 @@ export default function ConversasPage() {
 
           return {
             id: String(conversa.id),
+            ultima: conversa.messages?.[0],
             participante: {
   id: outroMembro.user.id,
   nome: outroMembro.user.name,
@@ -118,7 +152,7 @@ export default function ConversasPage() {
             conversa !== null
         );
 
-      setConversas(conversasFormatadas);
+      setConversas(conversasFormatadas.sort(compararAtividade));
 
       setConversaSelecionada((selecionada) =>
         selecionada &&
@@ -257,38 +291,38 @@ export default function ConversasPage() {
                     <li key={conversa.id}>
                       <Link
                         href={`/chat/${encodeURIComponent(conversa.id)}?tipo=privada`}
-                        className="flex items-center gap-3 border-b border-slate-100 px-5 py-4 transition hover:bg-slate-50 active:bg-indigo-50 md:hidden"
+                        className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 transition hover:bg-slate-50 active:bg-indigo-50 md:hidden"
                       >
-                        <AvatarContato id={conversa.participante.id} nome={nome} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-base font-bold text-indigo-700" />
+                        <AvatarContato id={conversa.participante.id} nome={nome} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-base font-bold text-indigo-700" />
 
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-bold text-slate-800">
-                            {nome}
-                          </p>
-                          <p className="mt-1 truncate text-xs text-slate-500">
-                            {conversa.participante.setor || "Setor não informado"}
-                          </p>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <p className="min-w-0 truncate text-[15px] font-semibold text-slate-800">{nome}</p>
+                            <span className="shrink-0 text-[11px] text-slate-500">{horarioUltimaMensagem(conversa.ultima?.createdAt)}</span>
+                          </div>
+                          <p className="mt-1 truncate text-sm text-slate-500">{conversa.ultima?.userId === usuario?.id && conversa.ultima ? "Você: " : ""}{previaMensagem(conversa.ultima)}</p>
+                          <p className="mt-0.5 truncate text-[11px] text-slate-400">{conversa.participante.setor || "Setor não informado"}</p>
                         </div>
                       </Link>
 
                       <button
                         type="button"
                         onClick={() => setConversaSelecionada(conversa.id)}
-                        className={`hidden w-full items-center gap-3 border-b border-slate-100 px-5 py-4 text-left transition hover:bg-slate-50 active:bg-indigo-50 md:flex ${
+                        className={`hidden w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left transition hover:bg-slate-50 active:bg-indigo-50 md:flex ${
                           conversaSelecionada === conversa.id
                             ? "bg-indigo-50"
                             : ""
                         }`}
                       >
-                        <AvatarContato id={conversa.participante.id} nome={nome} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-base font-bold text-indigo-700" />
+                        <AvatarContato id={conversa.participante.id} nome={nome} className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-base font-bold text-indigo-700" />
 
                         <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-bold text-slate-800">
-                            {nome}
-                          </p>
-                          <p className="mt-1 truncate text-xs text-slate-500">
-                            {conversa.participante.setor || "Setor não informado"}
-                          </p>
+                          <div className="flex items-baseline justify-between gap-2">
+                            <p className="min-w-0 truncate text-[15px] font-semibold text-slate-800">{nome}</p>
+                            <span className="shrink-0 text-[11px] text-slate-500">{horarioUltimaMensagem(conversa.ultima?.createdAt)}</span>
+                          </div>
+                          <p className="mt-1 truncate text-sm text-slate-500">{conversa.ultima?.userId === usuario?.id && conversa.ultima ? "Você: " : ""}{previaMensagem(conversa.ultima)}</p>
+                          <p className="mt-0.5 truncate text-[11px] text-slate-400">{conversa.participante.setor || "Setor não informado"}</p>
                         </div>
                       </button>
                     </li>
@@ -308,6 +342,7 @@ export default function ConversasPage() {
         <section className="hidden min-w-0 flex-1 bg-slate-50 md:flex md:h-full">
           {conversaAtual ? (
             <ChatCliente
+              key={conversaAtual.id}
               id={conversaAtual.id}
               tipoConversa="privada"
               embutido
