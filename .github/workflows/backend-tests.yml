@@ -38,3 +38,14 @@ jobs:
           DATABASE_URL: postgresql://test:test@127.0.0.1:5432/test
           DIRECT_URL: postgresql://test:test@127.0.0.1:5432/test
       - run: node --test tests/horario.integration.test.js tests/startup.test.js tests/auth-time-boundary.integration.test.js tests/cors.integration.test.js
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:3002
