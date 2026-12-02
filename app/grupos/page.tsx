@@ -8,6 +8,37 @@ import BarraInferior from "../comp/BarraInferior";
 import { useAuth } from "../contextos/AuthContext";
 import { api } from "../lib/api";
 
+type UltimaMensagem = {
+  content?: string;
+  type?: string;
+  userId?: string;
+  createdAt?: string;
+  sender?: { name?: string };
+};
+
+function horarioUltimaMensagem(data?: string) {
+  if (!data) return "";
+  const instante = new Date(data);
+  if (Number.isNaN(instante.getTime())) return "";
+  const fuso = "America/Sao_Paulo";
+  const dia = new Intl.DateTimeFormat("pt-BR", { timeZone: fuso });
+  if (dia.format(instante) === dia.format(new Date())) {
+    return new Intl.DateTimeFormat("pt-BR", { timeZone: fuso, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(instante);
+  }
+  return dia.format(instante);
+}
+
+function previaMensagem(mensagem?: UltimaMensagem) {
+  if (!mensagem) return "Nenhuma mensagem";
+  if (mensagem.type === "IMAGE") return "📷 Foto";
+  if (mensagem.type === "FILE") return "📎 Documento PDF";
+  return mensagem.content || "Mensagem";
+}
+
+function compararAtividade(a: { ultima?: UltimaMensagem }, b: { ultima?: UltimaMensagem }) {
+  return (Date.parse(b.ultima?.createdAt || "") || 0) - (Date.parse(a.ultima?.createdAt || "") || 0);
+}
+
 type Participante = {
   id: string;
   nome: string;
@@ -21,6 +52,7 @@ type Grupo = {
   id: string;
   nome: string;
   participantes: Participante[];
+  ultima?: UltimaMensagem;
 };
 
 type GrupoBackend = {
@@ -28,6 +60,7 @@ type GrupoBackend = {
   name?: string;
   nome?: string;
   status?: string;
+  messages?: UltimaMensagem[];
   members?: {
     userId?: string;
     leftAt?: string | null;
@@ -86,6 +119,7 @@ export default function GruposPage() {
       const gruposFormatados: Grupo[] = lista.filter((grupo: GrupoBackend) => !grupo.status || grupo.status === "ACTIVE").map((grupo: GrupoBackend) => ({
         id: String(grupo.id),
         nome: grupo.name ?? grupo.nome ?? "Grupo",
+        ultima: grupo.messages?.[0],
         participantes: (grupo.members ?? [])
           .filter((membro) => !membro.leftAt && membro.user)
           .map((membro) => ({
@@ -98,7 +132,7 @@ export default function GruposPage() {
           })),
       }));
 
-      setGrupos(gruposFormatados);
+      setGrupos(gruposFormatados.sort(compararAtividade));
     } catch (error) {
       setAviso(
         error instanceof Error
@@ -184,18 +218,21 @@ export default function GruposPage() {
                   <li key={grupo.id}>
                     <Link
                       href={`/chat/${grupo.id}?tipo=grupo`}
-                      className="flex items-center gap-3 border-b border-slate-100 px-5 py-4 transition hover:bg-slate-50 active:bg-indigo-50 md:hidden"
+                      className="flex items-center gap-3 border-b border-slate-100 px-4 py-3 transition hover:bg-slate-50 active:bg-indigo-50 md:hidden"
                     >
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sky-500 text-base font-bold text-white">
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-sky-500 text-base font-bold text-white">
                         {grupo.nome.charAt(0)}
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-slate-800">
-                          {grupo.nome}
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="min-w-0 truncate text-[15px] font-semibold text-slate-800">{grupo.nome}</p>
+                          <span className="shrink-0 text-[11px] text-slate-500">{horarioUltimaMensagem(grupo.ultima?.createdAt)}</span>
+                        </div>
+                        <p className="mt-1 truncate text-sm text-slate-500">
+                          {grupo.ultima && (grupo.ultima.userId === usuario?.id ? "Você: " : grupo.ultima.sender?.name ? grupo.ultima.sender.name + ": " : "")}{previaMensagem(grupo.ultima)}
                         </p>
-
-                        <p className="mt-1 text-[11px] text-slate-400">
+                        <p className="mt-0.5 truncate text-[11px] text-slate-400">
                           {grupo.participantes.length} participantes{isAdmin && !grupo.participantes.some(p => p.id === usuario?.id) ? " · Somente consulta" : ""}
                         </p>
                       </div>
@@ -204,20 +241,23 @@ export default function GruposPage() {
                     <button
                       type="button"
                       onClick={() => setGrupoSelecionado(grupo.id)}
-                      className={`hidden w-full items-center gap-3 border-b border-slate-100 px-5 py-4 text-left transition hover:bg-slate-50 active:bg-indigo-50 md:flex ${
+                      className={`hidden w-full items-center gap-3 border-b border-slate-100 px-4 py-3 text-left transition hover:bg-slate-50 active:bg-indigo-50 md:flex ${
                         grupoSelecionado === grupo.id ? "bg-indigo-50" : ""
                       }`}
                     >
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-sky-500 text-base font-bold text-white">
+                      <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-sky-500 text-base font-bold text-white">
                         {grupo.nome.charAt(0)}
                       </div>
 
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-bold text-slate-800">
-                          {grupo.nome}
+                        <div className="flex items-baseline justify-between gap-2">
+                          <p className="min-w-0 truncate text-[15px] font-semibold text-slate-800">{grupo.nome}</p>
+                          <span className="shrink-0 text-[11px] text-slate-500">{horarioUltimaMensagem(grupo.ultima?.createdAt)}</span>
+                        </div>
+                        <p className="mt-1 truncate text-sm text-slate-500">
+                          {grupo.ultima && (grupo.ultima.userId === usuario?.id ? "Você: " : grupo.ultima.sender?.name ? grupo.ultima.sender.name + ": " : "")}{previaMensagem(grupo.ultima)}
                         </p>
-
-                        <p className="mt-1 text-[11px] text-slate-400">
+                        <p className="mt-0.5 truncate text-[11px] text-slate-400">
                           {grupo.participantes.length} participantes{isAdmin && !grupo.participantes.some(p => p.id === usuario?.id) ? " · Somente consulta" : ""}
                         </p>
                       </div>
