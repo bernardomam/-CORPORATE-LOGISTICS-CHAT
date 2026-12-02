@@ -677,3 +677,30 @@ Resposta HTTP 200:
 
 As credenciais administrativas do Supabase devem
 permanecer exclusivamente no backend.
+
+
+## Confirmações de entrega e leitura
+
+### POST /api/group-messages/{id}/receipts
+
+Confirma recibos do usuário autenticado em um grupo ativo do qual participa.
+
+### POST /api/private-chats/{id}/receipts
+
+Confirma recibos do usuário autenticado em um chat privado ativo do qual participa.
+
+Para ambas as rotas, envie `Authorization: Bearer <token>` e JSON:
+
+```json
+{"ids":["00000000-0000-4000-8000-000000000041"],"status":"lida"}
+```
+
+Aceita de 1 a 100 UUIDs e status `entregue` ou `lida`. A leitura também confirma a entrega. Confirmações repetidas preservam os horários originais. Apenas recibos do próprio destinatário na conversa indicada são elegíveis.
+
+Resposta HTTP 200:
+
+```json
+{"sucesso":true,"confirmados":["00000000-0000-4000-8000-000000000041"]}
+```
+
+A lista pode estar vazia quando nenhum recibo elegível foi confirmado. HTTP 400 para entrada inválida, 401 para ausência de autenticação válida e 403 para conversa não autorizada ou outras restrições de acesso.
