@@ -2,7 +2,7 @@ name: Backend tests
 on:
   pull_request:
   push:
-    branches: [main, test/suite-backend-completa, feat/message-receipts]
+    branches: [main, test/suite-backend-completa, feat/message-receipts, feat/chat-request-email]
 permissions:
   contents: read
 jobs:
