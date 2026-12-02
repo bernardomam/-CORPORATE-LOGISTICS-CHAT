@@ -89,3 +89,30 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE callzup_app LOGIN PASSWORD 'ci' NOSUPERUSER NOBYPASSRLS; CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;"
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/receipt-rls.sql
       - run: node --test tests/receipt-http-postgres.test.js
+  receipt-browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:3002
+      - name: Run browser receipt tests
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/callzup-next.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/ >/dev/null
+          npx playwright test tests/browser/receipts.spec.mjs --workers=1 --reporter=list
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: receipt-browser-failure
+          path: test-results/
