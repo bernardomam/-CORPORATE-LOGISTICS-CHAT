@@ -132,7 +132,7 @@ function Ticks({ status }: { status?: Status }) {
   const cor = status === "lida" ? "text-sky-300" : "text-white/70";
 
   return (
-    <span className={`ml-1 text-[11px] ${cor}`}>
+    <span title={status === "lida" ? "Lida" : status === "entregue" ? "Entregue" : "Enviada"} aria-label={status === "lida" ? "Lida" : status === "entregue" ? "Entregue" : "Enviada"} className={`ml-1 text-xs font-semibold ${cor}`}>
       {status === "enviada" ? "✓" : "✓✓"}
     </span>
   );
@@ -417,6 +417,7 @@ export default function ChatCliente({
 
           return {
             arquivo: anexo,
+            status: "enviada",
             id: String(mensagem.id),
             minha: String(remetenteId) === String(usuario?.id),
             remetenteNome: mensagem.sender?.name?.trim() || undefined,
