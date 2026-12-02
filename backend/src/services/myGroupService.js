@@ -55,6 +55,12 @@ export async function listarMeusGrupos(usuario) {
                 name: true,
                 status: true,
                 createdAt: true,
+                messages: {
+                    where: { companyId: usuario.companyId },
+                    orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+                    take: 1,
+                    select: { id: true, content: true, type: true, userId: true, createdAt: true, sender: { select: { name: true } } }
+                },
                 members: {
                     where: {
                         leftAt: null,
