@@ -39,7 +39,8 @@ export async function listarMeusGrupos(usuario) {
 
     return executarComContextoRLS(
         usuario,
-        (tx) => tx.group.findMany({
+        async (tx) => {
+            const conversas = await tx.group.findMany({
             where: {
                 companyId: usuario.companyId,
                 status: 'ACTIVE',
@@ -81,6 +82,16 @@ export async function listarMeusGrupos(usuario) {
             orderBy: {
                 name: 'asc'
             }
-        })
+        });
+            if (!conversas.length) return conversas;
+            const campo = 'groupId';
+            const contagens = await tx.message.groupBy({
+                by: [campo],
+                where: { companyId: usuario.companyId, [campo]: { in: conversas.map(c => c.id) }, userId: { not: usuario.id }, receipts: { some: { userId: usuario.id, readAt: null } } },
+                _count: { _all: true }
+            });
+            const porId = new Map(contagens.map(c => [c[campo], c._count._all]));
+            return conversas.map(c => ({ ...c, unreadCount: porId.get(c.id) ?? 0 }));
+        }
     );
 }
