@@ -40,7 +40,6 @@
     IT_ADMIN: [
     { nome: "Conversas", href: "/conversas", icone: "chat" },
     { nome: "Grupos", href: "/grupos", icone: "grupo" },
-    { nome: "Solicitar", href: "/solicitar", icone: "pedido" },
       { nome: "Perfil", href: "/perfil", icone: "pessoa" },
   ],
   };
@@ -129,7 +128,7 @@
             </p>
           </div>
 
-          <div className={`grid w-full ${perfil === "USER" ? "grid-cols-3" : "grid-cols-4"} items-center gap-1 md:flex md:flex-col md:items-stretch md:justify-start md:gap-2`}>
+          <div className={`grid w-full grid-cols-3 items-center gap-1 md:flex md:flex-col md:items-stretch md:justify-start md:gap-2`}>
             {menu.map((item) => (
               <Link
                 key={item.nome}
