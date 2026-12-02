@@ -1,3 +1,4 @@
+import { incluirStatus } from './messageReceiptService.js';
 
 import { validarId } from '../utils/adminValidation.js';
 import { executarComContextoRLS } from '../config/rlsContext.js';
@@ -203,7 +204,7 @@ export async function listarMensagensGrupo(
             }
             const registros=await tx.message.findMany({where,include:incluirDadosMensagem,orderBy:[{createdAt:'desc'},{id:'desc'}],take:pagina.limit+1});
             const temMais=registros.length>pagina.limit;
-            const mensagens=registros.slice(0,pagina.limit).reverse();
+            const mensagens=await incluirStatus(tx,usuario,registros.slice(0,pagina.limit).reverse());
             return {mensagens,temMais,proximoCursor:temMais?mensagens[0].id:null};
         }
     );
