@@ -129,3 +129,30 @@ jobs:
       - name: Backend locked dependencies
         working-directory: backend
         run: npm audit --json
+  dependency-repair-preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Generate compatible lockfile fixes
+        run: |
+          npm audit fix --package-lock-only --ignore-scripts || true
+          (cd backend && npm audit fix --package-lock-only --ignore-scripts) || true
+          git diff -- package.json package-lock.json backend/package.json backend/package-lock.json
+      - name: Audit proposed frontend lock
+        run: npm audit --json
+        continue-on-error: true
+      - name: Audit proposed backend lock
+        working-directory: backend
+        run: npm audit --json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: proposed-dependency-locks
+          path: |
+            package.json
+            package-lock.json
+            backend/package.json
+            backend/package-lock.json
