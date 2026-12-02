@@ -524,9 +524,13 @@ export default function ChatCliente({
       for (let i = 0; i < ids.length && !controller.signal.aborted; i += 100) {
         const lote = ids.slice(i, i + 100);
         try {
-          await api(rota, { method: "POST", token, signal: controller.signal,
+          const resposta = await api(rota, { method: "POST", token, signal: controller.signal,
             body: JSON.stringify({ ids: lote, status }) });
-          if (!controller.signal.aborted) lote.forEach(id => {
+          if (resposta?.sucesso !== true || !Array.isArray(resposta.confirmados)) {
+            throw new Error("Confirmação de recibos inválida.");
+          }
+          const aceitos = new Set(resposta.confirmados);
+          if (!controller.signal.aborted) lote.filter(id => aceitos.has(id)).forEach(id => {
             confirmados[status].add(id);
             if (status === "lida") confirmados.entregue.add(id);
           });
