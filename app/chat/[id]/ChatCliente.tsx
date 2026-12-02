@@ -40,6 +40,7 @@ type Msg = {
 
 type MensagemBackend = {
   id: string;
+  status?: Status;
   content?: string;
   type?: string;
   text?: string;
@@ -417,7 +418,7 @@ export default function ChatCliente({
 
           return {
             arquivo: anexo,
-            status: "enviada",
+            status: mensagem.status === "lida" || mensagem.status === "entregue" ? mensagem.status : "enviada",
             id: String(mensagem.id),
             minha: String(remetenteId) === String(usuario?.id),
             remetenteNome: mensagem.sender?.name?.trim() || undefined,
@@ -499,6 +500,76 @@ export default function ChatCliente({
       window.removeEventListener("focus", aoRetornar);
     };
   }, [carregarMensagens, token]);
+
+
+  const recibosConfirmados = useRef<{ chave: string; entregue: Set<string>; lida: Set<string> }>({ chave: "", entregue: new Set(), lida: new Set() });
+
+  // Acknowledge only messages actually received by this client; read requires viewport visibility.
+  useEffect(() => {
+    if (!token || somenteLeitura || !msgs.length || !usuario?.id) return;
+    const controller = new AbortController();
+    const rota = tipoConversa === "grupo"
+      ? `/api/group-messages/${id}/receipts`
+      : `/api/private-chats/${id}/receipts`;
+    const recebidas = msgs.filter(m => !m.minha).map(m => m.id);
+    const chave = JSON.stringify([usuario.id, tipoConversa, id]);
+    if (recibosConfirmados.current.chave !== chave) {
+      recibosConfirmados.current = { chave, entregue: new Set(), lida: new Set() };
+    }
+    const confirmados = recibosConfirmados.current;
+    const pendentes = { entregue: new Set<string>(), lida: new Set<string>() };
+    const enviar = async (ids: string[], status: "entregue" | "lida") => {
+      ids = ids.filter(id => !confirmados[status].has(id) && !pendentes[status].has(id));
+      ids.forEach(id => pendentes[status].add(id));
+      for (let i = 0; i < ids.length && !controller.signal.aborted; i += 100) {
+        const lote = ids.slice(i, i + 100);
+        try {
+          const resposta = await api(rota, { method: "POST", token, signal: controller.signal,
+            body: JSON.stringify({ ids: lote, status }) });
+          if (resposta?.sucesso !== true || !Array.isArray(resposta.confirmados)) {
+            throw new Error("Confirmação de recibos inválida.");
+          }
+          const aceitos = new Set(resposta.confirmados);
+          if (!controller.signal.aborted) lote.filter(id => aceitos.has(id)).forEach(id => {
+            confirmados[status].add(id);
+            if (status === "lida") confirmados.entregue.add(id);
+          });
+        } catch { /* Retry on the next interval. */ }
+        finally { lote.forEach(id => pendentes[status].delete(id)); }
+      }
+    };
+    void enviar(recebidas, "entregue");
+    const permitidas = new Set(recebidas);
+    const visiveis = new Set<string>();
+    const confirmarVisiveis = () => {
+      if (document.visibilityState === "visible" && document.hasFocus()) {
+        void enviar([...visiveis], "lida");
+      }
+    };
+    const observer = new IntersectionObserver(entries => {
+      for (const entry of entries) {
+        const mensagemId = (entry.target as HTMLElement).dataset.receiptId;
+        if (!mensagemId || !permitidas.has(mensagemId)) continue;
+        if (entry.isIntersecting && entry.intersectionRatio > 0) visiveis.add(mensagemId);
+        else visiveis.delete(mensagemId);
+      }
+      confirmarVisiveis();
+    }, { threshold: 0.01 });
+    document.querySelectorAll("[data-receipt-id]").forEach(el => observer.observe(el));
+    document.addEventListener("visibilitychange", confirmarVisiveis);
+    window.addEventListener("focus", confirmarVisiveis);
+    const retry = setInterval(() => {
+      void enviar(recebidas, "entregue");
+      confirmarVisiveis();
+    }, 4000);
+    return () => {
+      controller.abort();
+      observer.disconnect();
+      clearInterval(retry);
+      document.removeEventListener("visibilitychange", confirmarVisiveis);
+      window.removeEventListener("focus", confirmarVisiveis);
+    };
+  }, [msgs, token, somenteLeitura, usuario?.id, tipoConversa, id]);
 
   const idsImagens = msgs
     .filter((mensagem) => mensagem.arquivo?.tipo === "imagem")
@@ -938,6 +1009,7 @@ export default function ChatCliente({
                 )}
 
                 <div
+                  data-receipt-id={!m.minha ? m.id : undefined}
                   className={`flex w-full min-w-0 ${
                     m.minha ? "justify-end" : "justify-start"
                   }`}

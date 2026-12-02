@@ -1,3 +1,4 @@
+import { incluirStatus } from './messageReceiptService.js';
 
 import { executarComContextoRLS } from '../config/rlsContext.js';
 import {
@@ -244,7 +245,7 @@ export async function listarMensagensPrivadas(
             }
             const rows=await tx.message.findMany({where,include:incluirDadosMensagem(),orderBy:[{createdAt:'desc'},{id:'desc'}],take:pagina.limit+1});
             const temMais=rows.length>pagina.limit;
-            const mensagens=rows.slice(0,pagina.limit).reverse();
+            const mensagens=await incluirStatus(tx,usuario,rows.slice(0,pagina.limit).reverse());
             return {mensagens,temMais,proximoCursor:temMais?mensagens[0].id:null};
         }
     );

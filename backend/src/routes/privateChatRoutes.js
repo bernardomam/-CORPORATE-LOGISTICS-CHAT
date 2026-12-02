@@ -1,3 +1,4 @@
+import { confirmarRecibos } from '../services/messageReceiptService.js';
 
 import express from 'express';
 
@@ -20,6 +21,7 @@ import {
 const router = express.Router();
 
 router.use(autenticarToken);
+router.post('/:id/receipts', confirmarRecibos('privada'));
 
 // Listar conversas privadas.
 router.get('/', listarConversas);

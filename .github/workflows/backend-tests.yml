@@ -2,7 +2,7 @@ name: Backend tests
 on:
   pull_request:
   push:
-    branches: [main, test/suite-backend-completa]
+    branches: [main, test/suite-backend-completa, feat/message-receipts]
 permissions:
   contents: read
 jobs:
@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: npm ci --ignore-scripts
       - run: npm run test:unit
       - run: find src -name '*.js' -not -path '*/generated/*' -print0 | xargs -0 -n1 node --check
   integration:
@@ -28,9 +29,103 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install --ignore-scripts
+      - run: npm ci --ignore-scripts
+      - run: npx prisma validate
+        env:
+          DIRECT_URL: postgresql://test:test@127.0.0.1:5432/test
       - run: npm run postinstall
         env:
           DATABASE_URL: postgresql://test:test@127.0.0.1:5432/test
           DIRECT_URL: postgresql://test:test@127.0.0.1:5432/test
-      - run: node --test tests/horario.integration.test.js tests/startup.test.js tests/auth-time-boundary.integration.test.js tests/cors.integration.test.js
+      - run: node --test tests/horario.integration.test.js tests/startup.test.js tests/auth-time-boundary.integration.test.js tests/cors.integration.test.js tests/message-receipts.test.js
+        env:
+          DATABASE_URL: postgresql://test:test@127.0.0.1:5432/test
+          DIRECT_URL: postgresql://test:test@127.0.0.1:5432/test
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:3002
+  receipt-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: receipt_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d receipt_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://postgres:ci@127.0.0.1:5432/receipt_ci
+      DIRECT_URL: postgresql://postgres:ci@127.0.0.1:5432/receipt_ci
+      APP_DATABASE_URL: postgresql://callzup_app:ci@127.0.0.1:5432/receipt_ci
+      USAR_CONEXAO_RLS: 'true'
+      JWT_SECRET: ci-only-receipt-test-key-not-for-production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm run postinstall
+      - run: npx prisma db push
+      - name: Install test RLS snapshot
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE callzup_app LOGIN PASSWORD 'ci' NOSUPERUSER NOBYPASSRLS; CREATE ROLE anon NOLOGIN; CREATE ROLE authenticated NOLOGIN; CREATE ROLE service_role NOLOGIN;"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f tests/fixtures/receipt-rls.sql
+      - run: node --test tests/receipt-http-postgres.test.js
+  receipt-browser:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm install --no-save --package-lock=false @playwright/test@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_API_URL: http://127.0.0.1:3002
+      - name: Run browser receipt tests
+        run: |
+          npm run start -- --hostname 127.0.0.1 > /tmp/callzup-next.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:3000/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:3000/ >/dev/null
+          npx playwright test tests/browser/receipts.spec.mjs --workers=1 --reporter=list
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: receipt-browser-failure
+          path: test-results/
+  dependency-audit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Frontend locked dependencies
+        run: npm audit --json
+      - name: Backend locked dependencies
+        if: always()
+        working-directory: backend
+        run: npm audit --json
