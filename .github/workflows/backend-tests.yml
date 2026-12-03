@@ -2,7 +2,7 @@ name: Backend tests
 on:
   pull_request:
   push:
-    branches: [main, test/suite-backend-completa, feat/message-receipts]
+    branches: [main, test/suite-backend-completa, feat/message-receipts, feat/chat-request-email]
 permissions:
   contents: read
 jobs:
@@ -18,6 +18,7 @@ jobs:
           node-version: '22'
       - run: npm ci --ignore-scripts
       - run: npm run test:unit
+      - run: node --test tests/chat-request-email.test.js
       - run: find src -name '*.js' -not -path '*/generated/*' -print0 | xargs -0 -n1 node --check
   integration:
     runs-on: ubuntu-latest

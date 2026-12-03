@@ -1,3 +1,4 @@
+import { notificarSolicitacao } from '../services/chatRequestEmail.js';
 import {
     solicitarConversa,
     listarSolicitacoes,
@@ -63,10 +64,13 @@ export async function solicitar(req, res) {
             requestedUserId
         );
 
+        // The database transaction has completed before attempting SMTP.
+        const notificacaoEmail = await notificarSolicitacao(solicitacao);
         return res.status(201).json({
             sucesso: true,
             mensagem: 'Solicitação enviada com sucesso!',
-            solicitacao
+            solicitacao,
+            notificacaoEmail
         });
 
     } catch (error) {

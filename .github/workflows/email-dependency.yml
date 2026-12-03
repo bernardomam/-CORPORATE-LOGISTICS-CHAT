@@ -1,0 +1,30 @@
+name: Prepare SMTP dependency
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/chat-request-email]
+    paths: [.github/workflows/email-dependency.yml]
+permissions:
+  contents: write
+jobs:
+  lock:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install and audit mail library
+        working-directory: backend
+        run: |
+          npm install nodemailer --save-exact --package-lock-only --ignore-scripts
+          npm ci --ignore-scripts
+          npm audit --audit-level=low
+          node --test tests/chat-request-email.test.js
+      - name: Commit dependency files
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add backend/package.json backend/package-lock.json
+          git diff --cached --quiet || git commit -m "Lock audited SMTP mail library"
+          git push origin HEAD:feat/chat-request-email
