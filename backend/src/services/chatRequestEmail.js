@@ -20,15 +20,17 @@ export async function notificarSolicitacao(solicitacao, { env = process.env, cri
             to: NOTIFICATION_EMAIL,
             subject: 'CallZUP - Nova solicitação de conversa privada',
             text: [
-                'Uma nova solicitação de conversa privada aguarda aprovação da TI.',
+                'Olá, equipe de TI! Uma nova solicitação de conversa privada foi realizada no CallZUP.',
                 '',
                 'Solicitante: ' + solicitacao.requester.name,
                 'Destinatário: ' + solicitacao.requestedUser.name,
                 'Data: ' + new Date(solicitacao.createdAt).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo' }),
                 'Referência: ' + solicitacao.id,
                 '',
-                'Acesse o painel administrativo do CallZUP para analisar a solicitação.',
-                'https://corporate-logistics-chat-w67h.vercel.app'
+                'O solicitante deseja iniciar uma conversa privada com o funcionário informado acima.',
+                'A TI poderá providenciar a liberação manualmente, caso autorizada.',
+                '',
+                'Equipe CallZUP — mensagem automática.'
             ].join('\n'),
             disableFileAccess: true,
             disableUrlAccess: true

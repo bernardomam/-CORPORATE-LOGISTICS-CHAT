@@ -68,7 +68,7 @@ export async function solicitar(req, res) {
         const notificacaoEmail = await notificarSolicitacao(solicitacao);
         return res.status(201).json({
             sucesso: true,
-            mensagem: 'Solicitação enviada com sucesso!',
+            mensagem: notificacaoEmail === 'enviado' ? 'Solicitação enviada por e-mail à TI!' : 'Não foi possível confirmar o envio do e-mail.',
             solicitacao,
             notificacaoEmail
         });

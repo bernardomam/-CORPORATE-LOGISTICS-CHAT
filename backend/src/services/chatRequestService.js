@@ -184,32 +184,14 @@ export async function solicitarConversa(
                 );
             }
 
-            // Impedir solicitações duplicadas
-            // nos dois sentidos.
-            const solicitacaoExistente =
-                await tx.chatRequest.findFirst({
-                    where: {
-                        companyId: usuario.companyId,
-                        status: 'PENDING',
-                        OR: [
-                            {
-                                requesterId: usuario.id,
-                                requestedUserId: destinatarioId
-                            },
-                            {
-                                requesterId: destinatarioId,
-                                requestedUserId: usuario.id
-                            }
-                        ]
-                    }
-                });
-
-            if (solicitacaoExistente) {
-                throw criarErro(
-                    'Ja existe uma solicitacao pendente entre esses usuarios.',
-                    409
-                );
-            }
+            // Reutilizar o registro pendente para permitir nova tentativa de e-mail.
+            const solicitacaoExistente = await tx.chatRequest.findFirst({
+                where: { companyId: usuario.companyId, status: 'PENDING',
+                    requesterId: usuario.id, requestedUserId: destinatarioId },
+                include: { requester: { select: { id: true, name: true } },
+                    requestedUser: { select: { id: true, name: true } } }
+            });
+            if (solicitacaoExistente) return solicitacaoExistente;
 
             return tx.chatRequest.create({
                 data: {
