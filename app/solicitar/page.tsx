@@ -7,15 +7,12 @@ import { useAuth } from "../contextos/AuthContext";
 import { api } from "../lib/api";
 
 type Admin = { id: string; name: string; role: string };
-type Solicitacao = { id: string; status: string; requester?: { name: string }; requestedUser?: { name: string } };
 
 export default function SolicitarPage() {
   const { token, usuario } = useAuth();
 
   const [admins, setAdmins] = useState<Admin[]>([]);
-  const [solicitacoes, setSolicitacoes] = useState<Solicitacao[]>([]);
   const [carregando, setCarregando] = useState(true);
-  const [erroHistorico, setErroHistorico] = useState("");
   const [escolhido, setEscolhido] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [mensagem, setMensagem] = useState("");
@@ -27,7 +24,6 @@ export default function SolicitarPage() {
     setCarregando(true);
     setAdmins([]);
     setEscolhido("");
-    setSolicitacoes([]);
     void api("/api/users/colegas", { method: "GET", token }).then(dados => {
       if (cancelado) return;
       if (!Array.isArray(dados?.usuarios)) throw new Error("Lista de funcionários inválida.");
@@ -35,9 +31,6 @@ export default function SolicitarPage() {
     }).catch(error => {
       if (!cancelado) setErro(error instanceof Error ? error.message : "Não foi possível carregar os funcionários.");
     }).finally(() => { if (!cancelado) setCarregando(false); });
-    void api("/api/chat-requests/minhas", { method: "GET", token }).then(dados => {
-      if (!cancelado && Array.isArray(dados?.solicitacoes)) setSolicitacoes(dados.solicitacoes);
-    }).catch(() => { if (!cancelado) setErroHistorico("Não foi possível carregar o histórico."); });
     return () => { cancelado = true; };
   }, [token, usuario?.id]);
 
@@ -69,9 +62,12 @@ export default function SolicitarPage() {
         }),
       });
 
-      if (resultado?.solicitacao) setSolicitacoes(anteriores => [resultado.solicitacao, ...anteriores]);
-      setMensagem(resultado?.notificacaoEmail === "enviado" ? "Solicitação registrada e notificação enviada à TI!" : "Solicitação registrada. Não foi possível confirmar o envio do e-mail; a TI pode analisá-la no painel.");
-      setEscolhido("");
+      if (resultado?.notificacaoEmail === "enviado") {
+        setMensagem("Solicitação enviada por e-mail à TI!");
+        setEscolhido("");
+      } else {
+        setErro("Não foi possível confirmar o envio do e-mail. Entre em contato com a TI.");
+      }
     } catch (error) {
       setErro(
         error instanceof Error
@@ -91,7 +87,7 @@ export default function SolicitarPage() {
         </h1>
 
         <p className="mt-1 text-sm font-medium text-slate-600">
-          Escolha um funcionário da empresa. A solicitação precisa ser aprovada.
+          Escolha um funcionário da empresa. Sua solicitação será encaminhada por e-mail à TI.
         </p>
 
         {carregando && <p className="mt-4 text-sm text-slate-500">Carregando funcionários...</p>}
@@ -137,20 +133,6 @@ export default function SolicitarPage() {
           </p>
         )}
 
-        <h2 className="mt-8 text-lg font-bold text-[#1e2a78]">
-          Minhas solicitações
-        </h2>
-
-        {erroHistorico && <p className="mt-2 text-sm text-red-600">{erroHistorico}</p>}
-        {!erroHistorico && solicitacoes.length === 0 && <p className="mt-2 text-sm text-slate-500">Nenhuma solicitação registrada.</p>}
-        <ul className="mt-2 space-y-2">
-          {solicitacoes.map(item => (
-            <li key={item.id} className="rounded-xl border border-slate-200 p-3 text-sm">
-              <p>{item.requester?.name} → {item.requestedUser?.name}</p>
-              <p className="font-semibold">{({PENDING: "Pendente", APPROVED: "Aprovada", REJECTED: "Rejeitada"} as Record<string,string>)[item.status] || item.status}</p>
-            </li>
-          ))}
-        </ul>
       </div>
 
       <BarraInferior ativo="Solicitar" />
